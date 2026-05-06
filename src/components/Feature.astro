@@ -29,17 +29,6 @@ const displayVersion = (() => {
 // Evaluate rendering
 const { render, status } = evaluateVersion(context, versions);
 
-// Create version badges for the unified 'latest' docs site view
-const badges: string[] = [];
-if (context.sdk === 'latest' && versions) {
-  (Object.keys(versions) as Array<keyof VersionControl>).forEach((sdkKey) => {
-    const lc = versions[sdkKey];
-    if (lc?.added) {
-      const sdkName = sdkKey === 'js' ? 'TypeScript' : sdkKey.toUpperCase();
-      badges.push(`Added in ${sdkName} ${lc.added}`);
-    }
-  });
-}
 ---
 {render && (
   <>
@@ -48,16 +37,6 @@ if (context.sdk === 'latest' && versions) {
         <strong>⚠️ Notice:</strong> This feature is deprecated in {context.sdk === 'js' ? 'TypeScript' : context.sdk.toUpperCase()} v{displayVersion}.
       </div>
       <!-- Deprecated in this version context -->
-    )}
-    
-    {badges.length > 0 && (
-      <div class="feature-badges-container" style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
-        {badges.map((badgeText) => (
-          <span class="feature-version-badge" style="background-color: var(--sl-color-accent-low); color: var(--sl-color-accent-high); border: 1px solid var(--sl-color-accent); padding: 0.12rem 0.4rem; border-radius: 0.25rem; font-size: 0.75rem; font-weight: 500; direction: ltr; display: inline-flex; align-items: center;">
-            {badgeText}
-          </span>
-        ))}
-      </div>
     )}
 
     <slot />

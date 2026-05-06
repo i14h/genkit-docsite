@@ -72,6 +72,13 @@ function transformSidebar(items: any[]): any[] {
   const result: any[] = [];
 
   for (const item of items) {
+    if (item.versions) {
+      const { render } = evaluateVersion(buildContext, item.versions);
+      if (!render) {
+        continue;
+      }
+    }
+
     if (item.items) {
       // Recursive group item
       const transformedItems = transformSidebar(item.items);

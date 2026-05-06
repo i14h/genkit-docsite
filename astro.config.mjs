@@ -9,6 +9,17 @@ import { GOOGLE_DARK_THEME, GOOGLE_LIGHT_THEME } from './src/google-theme';
 const site = 'https://genkit.dev';
 const ogUrl = new URL('ogimage.png?v=1', site).href;
 
+// Recursively strip any custom metadata keys (like 'versions') before passing the sidebar array to Starlight.
+function stripCustomKeys(items) {
+  return items.map(item => {
+    const { versions, ...rest } = item;
+    if (rest.items) {
+      rest.items = stripCustomKeys(rest.items);
+    }
+    return rest;
+  });
+}
+
 // https://astro.build/config
 export default defineConfig({
   // TODO: Update to genkit.dev before launch
@@ -110,7 +121,7 @@ export default defineConfig({
           href: 'https://www.linkedin.com/company/genkit',
         },
       ],
-      sidebar,
+      sidebar: stripCustomKeys(sidebar),
       customCss: ['./src/tailwind.css'],
       editLink: {
         baseUrl: 'https://github.com/genkit-ai/docsite/edit/main/',

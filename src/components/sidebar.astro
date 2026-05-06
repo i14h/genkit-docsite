@@ -127,7 +127,7 @@ const docsLanguageAgnosticByPath = Object.fromEntries(
 			const currentPath = normalizePath(window.location.pathname) || window.location.pathname;
 
 			// Detect if current page is in a version-locked directory matrix
-			const currentVersionMatch = window.location.pathname.match(/^\/docs\/(js|go|dart|python)\/([^/]+)\//);
+			const currentVersionMatch = window.location.pathname.match(/^\/docs\/(js|go|dart|python)\/(v?\d+[^/]*)\//);
 			const normalizeVersion = (v) => {
 				if (!v) return null;
 				const clean = v.replace(/^v/, '');
@@ -141,10 +141,13 @@ const docsLanguageAgnosticByPath = Object.fromEntries(
 				const normalizedPath = normalizePath(anchor.getAttribute('href') || '');
 				if (!normalizedPath || !normalizedPath.startsWith('/docs/')) return;
 
+				const versionPathMatch = normalizedPath.match(/^\/docs\/(js|go|dart|python)\/(v?\d+[^/]*)\//);
 				const alreadyLanguagePath = /^\/docs\/(js|go|dart|python)\//.test(normalizedPath);
-				const basePath = alreadyLanguagePath
-					? normalizedPath.replace(/^\/docs\/(js|go|dart|python)(\/|$)/, '/docs/')
-					: normalizedPath;
+				const basePath = versionPathMatch
+					? normalizedPath.replace(/^\/docs\/(js|go|dart|python)\/(v?\d+[^/]*)\//, '/docs/')
+					: alreadyLanguagePath
+						? normalizedPath.replace(/^\/docs\/(js|go|dart|python)(\/|$)/, '/docs/')
+						: normalizedPath;
 				const isLanguageAgnostic = Boolean(languageAgnosticByPath[basePath]);
 				const supported = languageSupportByPath[basePath] || allLanguages;
 				const isSupported = supported.includes(selectedLanguage);

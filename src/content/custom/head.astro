@@ -9,7 +9,7 @@ const docsLanguageAgnosticByPath = Object.fromEntries(
 );
 // Check if the current page is version-locked (e.g., /docs/js/v0.5/some-slug).
 // We match against the language sub-path, the version segment, and capture the remaining slug.
-const versionedMatch = Astro.url.pathname.match(/^\/docs\/(js|go|dart|python)\/[^/]+\/(.+)$/);
+const versionedMatch = Astro.url.pathname.match(/^\/docs\/(js|go|dart|python)\/(?:v?\d+[^/]*)\/(.+)$/);
 
 // Map over the default Starlight head tags to adjust metadata on version-locked pages.
 const processedHead = head.map((item) => {
@@ -279,7 +279,7 @@ class UnifiedPageManager {
 
     // If currently on a version-locked path (e.g., /docs/go/1.2/flows) and switching languages,
     // trigger a redirect to the "latest" unified root page for that slug.
-    const versionedPathMatch = window.location.pathname.match(/^\/docs\/(js|go|dart|python)\/([^/]+)\/(.+)$/);
+    const versionedPathMatch = window.location.pathname.match(/^\/docs\/(js|go|dart|python)\/(v?\d+[^/]*)\/(.+)$/);
     if (versionedPathMatch) {
       const pathLang = versionedPathMatch[1];
       const slugPath = versionedPathMatch[3].replace(/\/$/, '');

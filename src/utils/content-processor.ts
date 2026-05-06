@@ -18,6 +18,8 @@ import fs from 'node:fs/promises';
 import path from 'path';
 import { parse } from 'yaml';
 import { rewriteInternalDocsLinks } from './docs-link-routing.js';
+import { evaluateVersion, type BuildContext, type VersionControl, type Lifecycle } from './versioning.js';
+
 
 export interface ProcessedDocument {
   slug: string;
@@ -31,6 +33,7 @@ export interface ProcessedDocument {
     dart: string;
   };
   filePath: string;
+  versions?: any;
 }
 
 // Language filtering utility function
@@ -94,6 +97,76 @@ export function filterContentByLanguage(content: string, targetLang: string = 'j
   });
 
   return filteredContent.trim();
+}
+
+export function filterContentByVersion(content: string, context: BuildContext): string {
+  if (context.sdk === 'latest') return content;
+
+  // 1. Filter <Feature versions={{...}}> tags
+  const featureRegex = /<Feature\s+versions=\{\{([\s\S]*?)\}\}>([\s\S]*?)<\/Feature>/g;
+  let match;
+  const replacements: { original: string; replacement: string }[] = [];
+
+  featureRegex.lastIndex = 0;
+  while ((match = featureRegex.exec(content)) !== null) {
+    const [fullMatch, propString, innerContent] = match;
+    
+    try {
+      const jsonCompatible = propString
+        .replace(/([a-zA-Z0-9_]+)\s*:/g, '"$1":')
+        .replace(/'/g, '"');
+      const control: VersionControl = JSON.parse(`{${jsonCompatible}}`);
+      
+      const { render } = evaluateVersion(context, control);
+      if (render) {
+        replacements.push({ original: fullMatch, replacement: innerContent });
+      } else {
+        replacements.push({ original: fullMatch, replacement: '' });
+      }
+    } catch (e) {
+      replacements.push({ original: fullMatch, replacement: innerContent });
+    }
+  }
+
+  for (const { original, replacement } of replacements) {
+    content = content.replace(original, replacement);
+  }
+
+  // 2. Filter <Lang lang="..." added="..." ...> tags that have version properties
+  const langVersionRegex = /<Lang\s+([^>]*?lang=["']([^"']+)["'][^>]*?)>([\s\S]*?)<\/Lang>/g;
+  const langReplacements: { original: string; replacement: string }[] = [];
+
+  langVersionRegex.lastIndex = 0;
+  while ((match = langVersionRegex.exec(content)) !== null) {
+    const [fullMatch, attrString, langValue, innerContent] = match;
+    
+    const blockLangs = langValue.split(/\s+/).map(l => normalizeLanguage(l)).filter(Boolean);
+    if (blockLangs.includes(context.sdk)) {
+      const addedMatch = attrString.match(/added=["']([^"']+)["']/);
+      const deprecatedMatch = attrString.match(/deprecated=["']([^"']+)["']/);
+      const removedMatch = attrString.match(/removed=["']([^"']+)["']/);
+
+      if (addedMatch || deprecatedMatch || removedMatch) {
+        const lifecycle: Lifecycle = {};
+        if (addedMatch) lifecycle.added = addedMatch[1];
+        if (deprecatedMatch) lifecycle.deprecated = deprecatedMatch[1];
+        if (removedMatch) lifecycle.removed = removedMatch[1];
+
+        const { render } = evaluateVersion(context, undefined, lifecycle);
+        if (render) {
+          langReplacements.push({ original: fullMatch, replacement: innerContent });
+        } else {
+          langReplacements.push({ original: fullMatch, replacement: '' });
+        }
+      }
+    }
+  }
+
+  for (const { original, replacement } of langReplacements) {
+    content = content.replace(original, replacement);
+  }
+
+  return content;
 }
 
 export function normalizeLanguage(lang: string): string {
@@ -263,6 +336,7 @@ export async function getAllProcessedDocuments(): Promise<ProcessedDocument[]> {
         isLanguageAgnostic: frontmatter.isLanguageAgnostic,
         content,
         filePath,
+        versions: frontmatter.versions,
       });
     } catch (error) {
       console.error(`Error processing ${filePath}:`, error);

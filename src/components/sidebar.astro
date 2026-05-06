@@ -126,6 +126,17 @@ const docsLanguageAgnosticByPath = Object.fromEntries(
 			const selectedLanguage = document.documentElement.getAttribute('data-genkit-lang') || 'js';
 			const currentPath = normalizePath(window.location.pathname) || window.location.pathname;
 
+			// Detect if current page is in a version-locked directory matrix
+			const currentVersionMatch = window.location.pathname.match(/^\/docs\/(js|go|dart|python)\/([^/]+)\//);
+			const normalizeVersion = (v) => {
+				if (!v) return null;
+				const clean = v.replace(/^v/, '');
+				const match = clean.match(/^(\d+\.\d+)/);
+				return match ? match[1] : clean;
+			};
+			const pathVersion = currentVersionMatch ? normalizeVersion(currentVersionMatch[2]) : null;
+			const pathSdk = currentVersionMatch ? currentVersionMatch[1] : null;
+
 			document.querySelectorAll('.sidebar-pane a[href]').forEach((anchor) => {
 				const normalizedPath = normalizePath(anchor.getAttribute('href') || '');
 				if (!normalizedPath || !normalizedPath.startsWith('/docs/')) return;
@@ -159,7 +170,13 @@ const docsLanguageAgnosticByPath = Object.fromEntries(
 					: fallbackOrder.find((language) => supported.includes(language)) || selectedLanguage;
 
 				const slug = basePath.replace(/^\/docs\//, '').replace(/\/$/, '');
-				const targetPath = `/docs/${selectedOrFallback}/${slug}/`;
+				
+				// If we are on a version-locked URL and browsing in the same language, preserve the version!
+				let targetPath = `/docs/${selectedOrFallback}/${slug}/`;
+				if (pathVersion && selectedOrFallback === pathSdk) {
+					targetPath = `/docs/${selectedOrFallback}/${pathVersion}/${slug}/`;
+				}
+
 				anchor.setAttribute('href', targetPath);
 				const isCurrent = (normalizePath(targetPath) || targetPath) === currentPath;
 				anchor.setAttribute('aria-current', isCurrent ? 'page' : 'false');

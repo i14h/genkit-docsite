@@ -19,6 +19,10 @@ import path from 'path';
 import { getAllProcessedDocuments, type ProcessedDocument } from './utils/content-processor.js';
 import { rewriteInternalDocsLinks } from './utils/docs-link-routing.js';
 import { sidebar } from './sidebar.js';
+import { filterContentByVersion } from './utils/content-processor.js';
+import { evaluateVersion, type BuildContext } from './utils/versioning.js';
+import versionsConfig from './config/versions.json';
+
 
 interface LanguageSet {
   label: string;
@@ -233,7 +237,7 @@ function generateFullDocumentation(docs: ProcessedDocument[]): string {
 }
 
 function generateMainLlmsTxt(): string {
-  const content = `# Genkit
+  let content = `# Genkit
 
 > Open-source GenAI toolkit for JS, Go, Dart, and Python.
 
@@ -288,8 +292,86 @@ function generateMainLlmsTxt(): string {
 - [Complete documentation](https://genkit.dev/llms-full.txt): Full unfiltered documentation (primarily for internal use)
 `;
 
+  content += `\n## Version History\n\n`;
+  const sdks = Object.keys(versionsConfig.sdks) as Array<keyof typeof versionsConfig.sdks>;
+  for (const sdk of sdks) {
+    const sdkVersions = versionsConfig.sdks[sdk];
+    const sdkName = sdk === 'js' ? 'TypeScript/JS' : sdk.toUpperCase();
+    for (const version of sdkVersions) {
+      content += `- [Genkit ${sdkName} v${version}](https://genkit.dev/${sdk}/${version}/llms.txt)\n`;
+    }
+  }
+
   return content;
 }
+
+function generateVersionedLanguageSpecificContent(docs: ProcessedDocument[], language: Language, version: string): string {
+  const languageNames = {
+    js: 'JavaScript/TypeScript',
+    go: 'Go',
+    dart: 'Dart',
+    python: 'Python',
+  };
+
+  const context: BuildContext = { sdk: language, version };
+
+  let content = `---\nproject: Genkit\nsdk: ${language}\nversion: ${version}\n---\n\n`;
+  content += `# Genkit Documentation - ${languageNames[language]} v${version}\n\n`;
+  content += `> Open-source GenAI toolkit for ${languageNames[language]} (Version locked to v${version}).\n\n`;
+
+  const allPaths = [...new Set(LANGUAGE_SETS.flatMap(set => set.paths))];
+  
+  for (const docPath of allPaths) {
+    const doc = docs.find(d => d.slug === docPath);
+    if (doc && doc.content[language] && doc.supportedLanguages.includes(language)) {
+      // Check file level version evaluation
+      const evaluation = evaluateVersion(context, doc.versions);
+      if (!evaluation.render) {
+        continue;
+      }
+
+      // Apply version physical stripping filter
+      const strippedContent = filterContentByVersion(doc.content[language], context);
+
+      const rewritten = rewriteInternalDocsLinks(strippedContent, language, undefined, {
+        context: `llms-${language}-${version}`,
+        warnOnUnresolved: true,
+      });
+      content += `${rewritten}\n\n---\n\n`;
+    }
+  }
+
+  return content;
+}
+
+function generateVersionedFullDocumentation(docs: ProcessedDocument[], language: Language, version: string): string {
+  const context: BuildContext = { sdk: language, version };
+
+  let content = `---\nproject: Genkit\nsdk: ${language}\nversion: ${version}\ntype: full\n---\n\n`;
+  content += `# Genkit - Complete Unfiltered Documentation (${language.toUpperCase()} v${version})\n\n`;
+
+  const allPaths = [...new Set(LANGUAGE_SETS.flatMap(set => set.paths))].sort();
+  
+  for (const docPath of allPaths) {
+    const doc = docs.find(d => d.slug === docPath);
+    if (doc && doc.content[language] && doc.supportedLanguages.includes(language)) {
+      const evaluation = evaluateVersion(context, doc.versions);
+      if (!evaluation.render) continue;
+
+      const strippedContent = filterContentByVersion(doc.content[language], context);
+
+      const rewritten = rewriteInternalDocsLinks(strippedContent, language, undefined, {
+        context: `llms-full-${language}-${version}`,
+        warnOnUnresolved: true,
+      });
+      content += `## ${docPath} (${language.toUpperCase()} v${version})\n\n`;
+      content += `${rewritten}\n\n---\n\n`;
+    }
+  }
+
+  return content;
+}
+
 
 export async function generateLlmsDirectly(): Promise<void> {
   console.log('Generating llms.txt files directly from source files...');
@@ -335,6 +417,28 @@ export async function generateLlmsDirectly(): Promise<void> {
       await writeFile(path.join(llmsTxtDir, filename), content);
     }
     console.log(`Generated thematic sets for ${lang}`);
+  }
+  
+  // --- Generate the Version Matrix for AI Crawlers (Phase 5) ---
+  const sdksList = Object.keys(versionsConfig.sdks) as Array<keyof typeof versionsConfig.sdks>;
+  for (const lang of sdksList) {
+    const targetVersions = versionsConfig.sdks[lang];
+    for (const ver of targetVersions) {
+      console.log(`Generating version matrix text files for ${lang} v${ver}...`);
+      
+      const versionOutputDir = path.join(outputDir, lang, ver);
+      await mkdir(versionOutputDir, { recursive: true });
+
+      // Generate versioned llms.txt
+      const versionedContent = generateVersionedLanguageSpecificContent(docs, lang, ver);
+      await writeFile(path.join(versionOutputDir, 'llms.txt'), versionedContent);
+
+      // Generate versioned llms-full.txt
+      const versionedFullContent = generateVersionedFullDocumentation(docs, lang, ver);
+      await writeFile(path.join(versionOutputDir, 'llms-full.txt'), versionedFullContent);
+      
+      console.log(`Generated matrix text files under ${lang}/${ver}/`);
+    }
   }
   
   // Generate developer tools (language-agnostic, use js as base)

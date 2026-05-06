@@ -7,8 +7,40 @@ const docsLanguageSupportByPath = Object.fromEntries(
 const docsLanguageAgnosticByPath = Object.fromEntries(
   Object.entries(docsLanguageAgnosticBySlug).map(([slug, isAgnostic]) => [`/${slug}`, isAgnostic]),
 );
+// Check if the current page is version-locked (e.g., /docs/js/v0.5/some-slug).
+// We match against the language sub-path, the version segment, and capture the remaining slug.
+const versionedMatch = Astro.url.pathname.match(/^\/docs\/(js|go|dart|python)\/[^/]+\/(.+)$/);
+
+// Map over the default Starlight head tags to adjust metadata on version-locked pages.
+const processedHead = head.map((item) => {
+  // If we find an existing canonical link and are on a versioned page, rewrite it to the latest/unversioned canonical URL.
+  if (item.tag === 'link' && item.attrs?.rel === 'canonical' && versionedMatch) {
+    const cleanSlug = versionedMatch[2].replace(/\/$/, '');
+    return {
+      ...item,
+      attrs: {
+        ...item.attrs,
+        href: `https://genkit.dev/docs/${cleanSlug}`,
+      },
+    };
+  }
+  return item;
+});
+
+// If no canonical tag was found and we are on a versioned page, ensure we append one!
+const hasCanonical = processedHead.some((item) => item.tag === 'link' && item.attrs?.rel === 'canonical');
+if (!hasCanonical && versionedMatch) {
+  const cleanSlug = versionedMatch[2].replace(/\/$/, '');
+  processedHead.push({
+    tag: 'link',
+    attrs: {
+      rel: 'canonical',
+      href: `https://genkit.dev/docs/${cleanSlug}`,
+    },
+  });
+}
 ---
-{head.map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)}
+{processedHead.map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)}
 
 <script
   is:inline
@@ -245,9 +277,24 @@ class UnifiedPageManager {
       localStorage.setItem(this.storageKeys.globalPreference, normalizedLang);
     }
 
-    // If currently on a language-specific docs URL, keep the same slug and switch language in path.
+    // If currently on a version-locked path (e.g., /docs/go/1.2/flows) and switching languages,
+    // trigger a redirect to the "latest" unified root page for that slug.
+    const versionedPathMatch = window.location.pathname.match(/^\/docs\/(js|go|dart|python)\/([^/]+)\/(.+)$/);
+    if (versionedPathMatch) {
+      const pathLang = versionedPathMatch[1];
+      const slugPath = versionedPathMatch[3].replace(/\/$/, '');
+
+      if (normalizedLang !== pathLang) {
+        // Redirect to the latest unified page, abandoning the version-locked SDK URL
+        const targetPath = `/docs/${slugPath}/`;
+        window.location.assign(targetPath);
+        return;
+      }
+    }
+
+    // If currently on a standard language-prefixed docs URL, keep the same slug and switch language in path.
     const pathMatch = window.location.pathname.match(/^\/docs\/(js|go|dart|python)\/(.+)$/);
-    if (pathMatch) {
+    if (pathMatch && !versionedPathMatch) {
       const slugPath = pathMatch[2].replace(/\/$/, '');
       const basePath = `/docs/${slugPath}`;
       const supported = DOC_LANGUAGE_SUPPORT[basePath];

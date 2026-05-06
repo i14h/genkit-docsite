@@ -1,0 +1,143 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import versionsConfig from '../../../../config/versions.json';
+import { evaluateVersion, type BuildContext } from '../../../../utils/versioning';
+import { sidebar as globalSidebar } from '../../../../sidebar';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('docs');
+  const sdks = Object.keys(versionsConfig.sdks) as Array<keyof typeof versionsConfig.sdks>;
+  const paths = [];
+
+  for (const sdk of sdks) {
+    const versions = versionsConfig.sdks[sdk];
+    for (const version of versions) {
+      const context: BuildContext = { sdk, version };
+
+      for (const entry of docs) {
+        // Normalize slug/id exactly like the other processors
+        const slug = entry.id.replace(/\.(md|mdx)$/, '').replace(/^docs\//, '');
+        
+        // Check if the document explicitly supports this SDK language
+        const supportedLanguages = entry.data.supportedLanguages || ['js', 'go', 'dart', 'python'];
+        if (!supportedLanguages.includes(sdk) && !entry.data.isLanguageAgnostic) {
+          continue;
+        }
+
+        // Evaluate if the document is active/rendered for this SDK version
+        const { render } = evaluateVersion(context, entry.data.versions);
+        if (!render) {
+          continue;
+        }
+
+        paths.push({
+          params: {
+            sdk,
+            version,
+            slug: slug,
+          },
+          props: {
+            entry,
+            sdk,
+            version,
+            trueSlug: slug,
+          },
+        });
+      }
+    }
+  }
+
+  return paths;
+}
+
+interface Props {
+  entry: CollectionEntry<'docs'>;
+  sdk: 'js' | 'go' | 'dart' | 'python';
+  version: string;
+  trueSlug: string;
+}
+
+const { entry, sdk, version, trueSlug } = Astro.props;
+
+// 1. Inject BuildContext into Astro locals for child components (<Feature>, <Lang>)
+const buildContext: BuildContext = { sdk, version };
+(Astro.locals as any).buildContext = buildContext;
+
+// 2. Render the MDX Content and Headings
+const { Content, headings } = await render(entry);
+
+// 3. Generate Custom Filtered and Rewritten Sidebar for this Version Lock
+function transformSidebar(items: any[]): any[] {
+  const result: any[] = [];
+
+  for (const item of items) {
+    if (item.items) {
+      // Recursive group item
+      const transformedItems = transformSidebar(item.items);
+      if (transformedItems.length > 0) {
+        result.push({
+          label: item.label,
+          items: transformedItems,
+          collapsed: item.collapsed,
+        });
+      }
+    } else if (item.slug) {
+      // Link item
+      const itemSlug = item.slug;
+      
+      // Let's resolve the href link:
+      const baseLinkSlug = itemSlug.replace(/^docs\//, '');
+      
+      // If language agnostic, link directly to unversioned standard path
+      let linkHref = `/docs/${baseLinkSlug}/`;
+      
+      // If it's language-specific, link to this specific SDK/Version path matrix!
+      if (sdk) {
+        linkHref = `/docs/${sdk}/${version}/${baseLinkSlug}/`;
+      }
+
+      result.push({
+        label: item.label,
+        link: linkHref,
+      });
+    } else if (item.link) {
+      result.push(item);
+    }
+  }
+
+  return result;
+}
+
+const versionedSidebar = transformSidebar(globalSidebar);
+
+// 4. Manually inject starlightRoute object into Astro.locals for our custom Sidebar and Head overrides
+(Astro.locals as any).starlightRoute = {
+  sidebar: versionedSidebar,
+  head: [],
+};
+
+const sanitizedFrontmatter = { ...entry.data };
+if (sanitizedFrontmatter.hero?.actions) {
+  sanitizedFrontmatter.hero = {
+    ...sanitizedFrontmatter.hero,
+    actions: sanitizedFrontmatter.hero.actions.map((action: any) => {
+      if (action.icon && typeof action.icon === 'object') {
+        return {
+          ...action,
+          icon: action.icon.name || action.icon.icon || 'right-arrow',
+        };
+      }
+      return action;
+    }),
+  };
+}
+---
+<StarlightPage 
+  frontmatter={sanitizedFrontmatter}
+  headings={headings}
+  sidebar={versionedSidebar}
+  dir="ltr"
+>
+  <Content />
+</StarlightPage>

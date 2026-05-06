@@ -1,5 +1,6 @@
 ---
 import { evaluateVersion, type BuildContext, type Lifecycle } from '../utils/versioning';
+import versionsConfig from '../config/versions.json';
 
 export interface Props {
   lang: string;
@@ -13,11 +14,23 @@ const { lang, added, deprecated, removed } = Astro.props;
 const languages = lang.trim().split(/\s+/).filter(Boolean);
 const langAttribute = languages.join(' ');
 
-// Read the build context from Astro locals
-const context: BuildContext = (Astro.locals as any).buildContext || {
-  sdk: 'latest',
-  version: 'latest',
-};
+// Read the build context from Astro locals, or dynamically parse it from the URL path
+const context: BuildContext = (Astro.locals as any).buildContext || (() => {
+  const match = Astro.url.pathname.match(/^\/docs\/(js|go|dart|python)(?:\/(v?\d+[^/]*))?(?:\/|$)/);
+  if (match) {
+    return {
+      sdk: match[1] as any,
+      version: match[2] ? match[2] : 'latest',
+    };
+  }
+  return { sdk: 'latest', version: 'latest' };
+})();
+
+const displayVersion = (() => {
+  if (context.version !== 'latest') return context.version;
+  const sdkVersions = versionsConfig.sdks[context.sdk as keyof typeof versionsConfig.sdks];
+  return sdkVersions && sdkVersions.length > 0 ? sdkVersions[sdkVersions.length - 1] : 'latest';
+})();
 
 // Evaluate version controls if the current build context corresponds to an SDK mentioned in this Lang block
 let shouldRender = true;
@@ -40,7 +53,7 @@ if (context.sdk !== 'latest' && languages.includes(context.sdk)) {
   <div class="lang-content" data-lang={langAttribute} data-lang-deprecated={isDeprecated ? 'true' : 'false'}>
     {isDeprecated && (
       <div class="lang-version-warning" style="font-size: 0.75rem; color: var(--sl-color-amber-high); background-color: var(--sl-color-amber-low); padding: 0.25rem 0.5rem; margin-bottom: 0.5rem; border-radius: 0.25rem; display: inline-flex; align-items: center; gap: 0.25rem;">
-        ⚠️ This language example is deprecated in {context.sdk === 'js' ? 'TypeScript' : context.sdk.toUpperCase()} v{context.version}
+        ⚠️ This language example is deprecated in {context.sdk === 'js' ? 'TypeScript' : context.sdk.toUpperCase()} v{displayVersion}
       </div>
     )}
     <slot />

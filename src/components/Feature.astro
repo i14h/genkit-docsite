@@ -1,5 +1,6 @@
 ---
 import { evaluateVersion, type VersionControl, type BuildContext } from '../utils/versioning';
+import versionsConfig from '../config/versions.json';
 
 export interface Props {
   versions?: VersionControl;
@@ -7,11 +8,23 @@ export interface Props {
 
 const { versions } = Astro.props;
 
-// Read the build context from Astro locals, fallback to latest/latest
-const context: BuildContext = (Astro.locals as any).buildContext || {
-  sdk: 'latest',
-  version: 'latest',
-};
+// Read the build context from Astro locals, or dynamically parse it from the URL path
+const context: BuildContext = (Astro.locals as any).buildContext || (() => {
+  const match = Astro.url.pathname.match(/^\/docs\/(js|go|dart|python)(?:\/(v?\d+[^/]*))?(?:\/|$)/);
+  if (match) {
+    return {
+      sdk: match[1] as any,
+      version: match[2] ? match[2] : 'latest',
+    };
+  }
+  return { sdk: 'latest', version: 'latest' };
+})();
+
+const displayVersion = (() => {
+  if (context.version !== 'latest') return context.version;
+  const sdkVersions = versionsConfig.sdks[context.sdk as keyof typeof versionsConfig.sdks];
+  return sdkVersions && sdkVersions.length > 0 ? sdkVersions[sdkVersions.length - 1] : 'latest';
+})();
 
 // Evaluate rendering
 const { render, status } = evaluateVersion(context, versions);
@@ -32,7 +45,7 @@ if (context.sdk === 'latest' && versions) {
   <>
     {status === 'deprecated' && (
       <div class="version-warning-banner" style="background-color: rgba(234, 179, 8, 0.1); border-right: 4px solid #eab308; padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 0 0.375rem 0.375rem 0; font-size: 0.875rem; color: var(--sl-color-text);">
-        <strong>⚠️ Notice:</strong> This feature is deprecated in {context.sdk === 'js' ? 'TypeScript' : context.sdk.toUpperCase()} v{context.version}.
+        <strong>⚠️ Notice:</strong> This feature is deprecated in {context.sdk === 'js' ? 'TypeScript' : context.sdk.toUpperCase()} v{displayVersion}.
       </div>
       <!-- Deprecated in this version context -->
     )}

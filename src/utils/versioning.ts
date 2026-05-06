@@ -35,6 +35,18 @@ export function evaluateVersion(
   const lifecycle = langSpecificControl || (control ? control[context.sdk as keyof VersionControl] : undefined);
   if (!lifecycle) return { render: true, status: 'active' };
 
+  if (context.version === 'latest') {
+    // If the feature has been removed, it should not show in the latest documentation view.
+    if (lifecycle.removed) {
+      return { render: false, status: 'active' };
+    }
+    // If the feature is deprecated, render it with the warning banner active.
+    if (lifecycle.deprecated) {
+      return { render: true, status: 'deprecated' };
+    }
+    return { render: true, status: 'active' };
+  }
+
   const current = semver.coerce(context.version);
   if (!current) return { render: true, status: 'active' };
 

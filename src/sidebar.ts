@@ -251,6 +251,18 @@ const DOCS_SIDEBAR = [
     ],
   },
   {
+    label: "Advanced patterns",
+    versions: {
+      go: { added: "1.4" },
+      js: { added: "1.7" },
+      dart: { added: "0.9" },
+      python: { added: "0.6" },
+    },
+    items: [
+      { label: "My API stability", slug: "docs/my-api-stability" },
+    ],
+  },
+  {
     label: "Reference",
     items: [
       { label: "API references", slug: "docs/api-references" },

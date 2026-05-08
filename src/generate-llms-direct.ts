@@ -69,7 +69,7 @@ function createLanguageSetsFromSidebar(): LanguageSet[] {
       sidebarLabel: "Building AI workflows",
       setLabel: "Building AI Workflows",
       description: "Guidance on how to generate content and interact with LLM and image models using Genkit.",
-      includeToplevel: ["docs/get-started"] // Include top-level items
+      includeToplevel: ["docs/get-started", "docs/my-api-stability"] // Include top-level items
     },
     {
       sidebarLabel: "Deployment",

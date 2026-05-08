@@ -1,0 +1,118 @@
+---
+title: My API stability channels
+description: This document explains the API stability channels in Genkit, including stable and beta versions, and how to use them.
+supportedLanguages:
+  - js
+  - go
+  - dart
+  - python
+---
+
+import Lang from '../../../components/Lang.astro';
+import Feature from '../../../components/Feature.astro';
+import { LinkButton } from '@astrojs/starlight/components';
+
+<Lang lang="js">
+
+As of version 1.0, Genkit is considered **Generally Available (GA)** and ready
+for production use. Genkit follows [semantic versioning](https://semver.org/)
+with breaking changes to the stable API happening only on major version
+releases.
+
+<Feature versions={{ js: { added: "1.2", deprecated: "1.5"} }}>
+This was added in 1.2. deprecated in 1.5. never removed
+</Feature>
+
+<Feature versions={{ js: { added: "1.2", deprecated: "1.5", removed: "1.7"} }}>
+This was added in 1.2. deprecated in 1.5. removed in 1.7.
+</Feature>
+
+<Feature versions={{ js: { deprecated: "1.5"} }}>
+this was deprecated in 1.5. never added or removed
+</Feature>
+
+<Feature versions={{ js: { removed: "1.7"} }}>
+this was removed in 1.7. never added or deprecated
+</Feature>
+
+<Feature versions={{ js: { added: "1.3"} }}>
+this was added in 1.3. never deprecated or removed
+</Feature>
+
+
+
+
+
+<Feature versions={{ js: { added: "1.2", deprecated: "1.5", removed: "1.7"} }}>
+This was added in 1.2. deprecated in 1.5. removed in 1.7.
+</Feature>
+
+
+## Using the stable channel
+
+To use the stable channel of Genkit, import from the standard
+`"genkit"` entrypoint:
+
+```ts
+import { genkit, z } from "genkit";
+
+const ai = genkit({plugins: [...]});
+console.log(ai.apiStability); // "stable"
+```
+
+When you are using the stable channel, we recommend using the standard `^X.Y.Z`
+dependency string in your `package.json`. This is the default that is used when
+you run `npm install genkit`.
+
+## Using the beta channel
+
+To use the beta channel of Genkit, import from the `"genkit/beta"` entrypoint:
+
+```ts
+import { genkit, z } from "genkit/beta";
+
+const ai = genkit({plugins: [...]});
+console.log(ai.apiStability); // "beta"
+
+// now beta features are available
+```
+
+When you are using the beta channel, we recommend using the `~X.Y.Z` dependency
+string in your `package.json`. The `~` will allow new patch versions but will
+not automatically upgrade to new minor versions which may have breaking changes
+for beta features. You can modify your existing dependency string by changing
+`^` to `~` if you begin using beta features of Genkit.
+
+### Current features in beta
+
+- **[Chat/Sessions](/docs/chat):** a first-class conversational `ai.chat()` feature
+  along with persistent sessions that store both conversation history and an
+  arbitrary state object.
+- **[Interrupts](/docs/interrupts):** special tools that can pause generation for
+  human-in-the-loop feedback, out-of-band processing, and more.
+
+</Lang>
+
+<Lang lang="go">
+
+Genkit follows [semantic versioning](https://semver.org/) guidelines for version updates.
+
+</Lang>
+
+<Lang lang="dart">
+
+Genkit follows [semantic versioning](https://semver.org/). Genkit Dart is currently in Preview (`0.*`),
+so bug fixes and new features happen in patch releases and breaking changes in minor releases.
+
+<Feature versions={{ dart: { added: "0.9" } }}>
+  This advanced API stability segment is only visible in Dart SDK version 0.9 and above!
+</Feature>
+
+</Lang>
+
+<Lang lang="python">
+
+Genkit follows [semantic versioning](https://semver.org/). Genkit Python is currently in preview (`0.*`),
+so bug fixes and new features happen in patch releases and breaking changes in minor releases.
+
+</Lang>
